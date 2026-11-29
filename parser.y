@@ -1,10 +1,31 @@
 
-%{
-    #include <stdio.h>
+%skeleton "lalr1.cc"
+%require "3.0"
+%defines
 
-    int yylex(void);
-    void yyerror(const char *s);
-%}
+%define api.namespace {yy}
+%define api.parser.class {parser}
+%define api.value.type variant
+%define api.token.constructor
+%define parse.error verbose
+
+%parse-param { Driver& drv }
+%lex-param   { Driver& drv }
+
+%code requires {
+    #include <cstdio>
+    #include <string>
+
+    using ExprPtr = void*;
+    struct Driver;
+}
+
+%code {
+    #include "driver.hpp"
+    #include <cstdio>
+
+    yy::parser::symbol_type yylex(Driver& drv);
+}
 
 /* Keywords */
 %token CLASS INHERITS
@@ -20,28 +41,26 @@
 %token INT_CONST STR_CONST
 
 /* Operators */
-%token ASSIGN       /* <- */
-%token DARROW       /* => */
-%token LE           /* <= */
-%token AT           /* @ */
+%token ASSIGN
+%token DARROW
+%token LE
+%token AT
 
-/* Operator precedence: lowest to highest */
-%precedence LET_EXPR
-%precedence ASSIGN
-%precedence NOT
+/* Operator precedence */
+%right ASSIGN
+%right NOT
 %nonassoc '<' LE '='
 %left '+' '-'
 %left '*' '/'
-%precedence ISVOID
-%precedence '~'
-%precedence AT
-%precedence '.'
+%right ISVOID
+%right '~'
+%left AT
+%left '.'
 
 %start program
 
 %%
 
-/* program ::= [class;]+ */
 program:
       class_list
     ;
@@ -51,23 +70,20 @@ class_list:
     | class_list class_def ';'
     ;
 
-/* class ::= class TYPE [inherits TYPE] { [feature;]* } */
 class_def:
       CLASS TYPE inherits '{' feature_list '}'
     ;
 
 inherits:
       INHERITS TYPE
-    | %empty
+    | /* empty */
     ;
 
-/* [feature;]* */
 feature_list:
-      %empty
+      /* empty */
     | feature_list feature ';'
     ;
 
-/* Feature definitions */
 feature:
       ID '(' opt_formals ')' ':' TYPE '{' expr '}'
     | ID ':' TYPE opt_init
@@ -75,12 +91,11 @@ feature:
 
 opt_init:
       ASSIGN expr
-    | %empty
+    | /* empty */
     ;
 
-/* Formal parameters */
 opt_formals:
-      %empty
+      /* empty */
     | formal_list
     ;
 
@@ -93,59 +108,28 @@ formal:
       ID ':' TYPE
     ;
 
-/* Expressions */
 expr:
       ID ASSIGN expr %prec ASSIGN
-
-    /* Static dispatch */
     | expr AT TYPE '.' ID '(' opt_expr_list ')' %prec AT
-
-    /* Dynamic dispatch */
     | expr '.' ID '(' opt_expr_list ')' %prec '.'
-
-    /* Arithmetic */
     | expr '+' expr
     | expr '-' expr
     | expr '*' expr
     | expr '/' expr
-
-    /* Comparisons */
     | expr '<' expr
     | expr LE expr
     | expr '=' expr
-
-    /* Block */
     | block %prec '.'
-
-    /* Unary arithmetic */
     | '~' expr %prec '~'
-
-    /* Parentheses */
     | '(' expr ')' %prec '.'
-
-    /* Object creation */
     | NEW TYPE
-
-    /* Self dispatch */
     | ID '(' opt_expr_list ')'
-
-    /* Conditional */
     | IF expr THEN expr ELSE expr FI
-
-    /* Loop */
     | WHILE expr LOOP expr POOL
-
-    /* Let expression */
-    | LET let_list IN expr %prec LET_EXPR
-
-    /* Case expression */
+    | LET let_list IN expr
     | CASE expr OF case_expr_list ESAC
-
-    /* Unary operators */
     | ISVOID expr %prec ISVOID
     | NOT expr %prec NOT
-
-    /* Constants and identifiers */
     | TRUE
     | FALSE
     | INT_CONST
@@ -153,9 +137,8 @@ expr:
     | ID
     ;
 
-/* Block: { [expr;]+ } */
 block:
-      '{' block_exprs '}'
+    '{' block_exprs '}'
     ;
 
 block_exprs:
@@ -163,9 +146,8 @@ block_exprs:
     | block_exprs expr ';'
     ;
 
-/* Optional expression list */
 opt_expr_list:
-      %empty
+      /* empty */
     | expr_list
     ;
 
@@ -174,34 +156,48 @@ expr_list:
     | expr_list ',' expr
     ;
 
-/* Case: [ID:TYPE => expr;]+ */
 case_expr_list:
       case_branch
     | case_expr_list case_branch
     ;
 
 case_branch:
-      ID ':' TYPE DARROW expr ';'
+    ID ':' TYPE DARROW expr ';'
     ;
 
-/* Let: ID:TYPE [<- expr] [, ID:TYPE [<- expr]]* */
 let_list:
       let_bind
     | let_list ',' let_bind
     ;
 
 let_bind:
-      ID ':' TYPE opt_init
+    ID ':' TYPE opt_init
     ;
 
 %%
 
-int main(void)
+void yy::parser::error(const std::string& message)
 {
-    return yyparse();
+    drv.has_error = true;
+    std::fprintf(stderr, "Syntax error: %s\n", message.c_str());
 }
 
-void yyerror(const char *s)
+int main(int argc, char** argv)
 {
-    fprintf(stderr, "Syntax error: %s\n", s);
+    Driver drv;
+
+    if (argc > 1) {
+        try {
+            drv.open_file(argv[1]);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "%s\n", e.what());
+            return 1;
+        }
+    }
+
+    const int result = drv.parse_next();
+
+    drv.close_file();
+
+    return result == 0 && !drv.has_error ? 0 : 1;
 }
