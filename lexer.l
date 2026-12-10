@@ -4,13 +4,14 @@
 #include <cstdlib>
 #include <iostream>
 #include <cstdio>
+#include <string>
 
 static int comment_depth = 0;
 
 static void lex_error(Driver& drv, const char* message)
 {
     drv.has_error = true;
-    std::fprintf(stderr, "Lexical error (line %d): %s\n",
+    std::fprintf(stderr, "Lexical error (line %d): %s\\n",
                  yylineno, message);
 }
 %}
@@ -55,7 +56,9 @@ IDCHAR  [A-Za-z0-9_]
 
  /* Strings */
 \"([^\"\\\n]|\\(.|\n))*\" {
-                            return yy::parser::make_STR_CONST();
+                            return yy::parser::make_STR_CONST(
+                                std::string(yytext + 1, static_cast<std::size_t>(yyleng - 2))
+                            );
                         }
 
 \"([^\"\\\n]|\\(.|\n))* {
@@ -85,9 +88,9 @@ t(?i:rue)               return yy::parser::make_TRUE();
 f(?i:alse)              return yy::parser::make_FALSE();
 
  /* Identifiers and constants */
-[A-Z]{IDCHAR}*          return yy::parser::make_TYPE();
-[a-z]{IDCHAR}*          return yy::parser::make_ID();
-[0-9]+                  return yy::parser::make_INT_CONST();
+[A-Z]{IDCHAR}*          return yy::parser::make_TYPE(std::string(yytext, yyleng));
+[a-z]{IDCHAR}*          return yy::parser::make_ID(std::string(yytext, yyleng));
+[0-9]+                  return yy::parser::make_INT_CONST(std::stoi(yytext));
 
  /* Operators with named tokens */
 "<-"                    return yy::parser::make_ASSIGN();
@@ -95,7 +98,7 @@ f(?i:alse)              return yy::parser::make_FALSE();
 "<="                    return yy::parser::make_LE();
 "@"                     return yy::parser::make_AT();
 
- /* Operators and punctuation declared as literal tokens */
+/* Operators and punctuation declared as literal tokens */
 [+\-*/<=~.(){}:;,]      {
                             return yy::parser::symbol_type(
                                 static_cast<yy::parser::token_kind_type>(
@@ -104,15 +107,15 @@ f(?i:alse)              return yy::parser::make_FALSE();
                             );
                         }
 
- /* Whitespace */
+/* Whitespace */
 [ \t\r\f\v]+            ;
 \n                      ;
 
- /* Invalid characters */
+/* Invalid characters */
 .                       {
                             drv.has_error = true;
                             std::fprintf(stderr,
-                                "Lexical error (line %d): invalid character '%c' (code %d)\n",
+                                "Lexical error (line %d): invalid character '%c' (code %d)\\n",
                                 yylineno, yytext[0],
                                 (unsigned char)yytext[0]);
                         }
