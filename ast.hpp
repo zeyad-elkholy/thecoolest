@@ -24,6 +24,7 @@ struct Feature : ASTNode {
 };
 
 struct Formal : ASTNode {
+    Formal() = default;
     std::string name;
     std::string type;
 
@@ -284,6 +285,7 @@ struct SelfDispatchExpr : Expr {
 };
 
 struct LetBinding : ASTNode {
+    LetBinding() = default;
     std::string name, type;
     ExprPtr initializer;
     LetBinding(std::string name, std::string type, ExprPtr initializer = nullptr)
@@ -314,6 +316,7 @@ struct LetExpr : Expr {
 };
 
 struct CaseBranch : ASTNode {
+    CaseBranch() = default;
     std::string name, type;
     ExprPtr body;
     CaseBranch(std::string name, std::string type, ExprPtr body)
