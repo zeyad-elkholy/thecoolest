@@ -98,7 +98,7 @@ f(?i:alse)              return yy::parser::make_FALSE();
 "<="                    return yy::parser::make_LE();
 "@"                     return yy::parser::make_AT();
 
-/* Operators and punctuation declared as literal tokens */
+ /* Operators and punctuation declared as literal tokens */
 [+\-*/<=~.(){}:;,]      {
                             return yy::parser::symbol_type(
                                 static_cast<yy::parser::token_kind_type>(
@@ -107,11 +107,11 @@ f(?i:alse)              return yy::parser::make_FALSE();
                             );
                         }
 
-/* Whitespace */
+ /* Whitespace */
 [ \t\r\f\v]+            ;
 \n                      ;
 
-/* Invalid characters */
+ /* Invalid characters */
 .                       {
                             drv.has_error = true;
                             std::fprintf(stderr,
